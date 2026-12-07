@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { approveRequest, inbox, rejectRequest } from '../api/endpoints'
+import { approveRequest, inbox, rejectRequest, requestHistory } from '../api/endpoints'
+import { isMock } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { RequestCard } from '../components/RequestCard'
-import { Banner, Field, PageHeader, QueryState } from '../components/ui'
+import { Banner, Field, PageHeader, Pagination, QueryState } from '../components/ui'
 import { isAdmin } from '../domain'
 import { useAsync, useTitle } from '../hooks/useAsync'
 
 export function ApprovalsPage() {
   useTitle('Согласование')
-  const { user, refreshUser } = useAuth()
+  const { user } = useAuth()
   const [message, setMessage] = useState('')
+  const [history, setHistory] = useState(false)
   const state = useAsync(() => inbox(), [])
 
   return (
@@ -21,9 +23,15 @@ export function ApprovalsPage() {
             ? 'Вы видите все заявки, которые ещё не рассмотрены.'
             : 'Здесь заявки ваших непосредственных подчинённых.'
         }
-      />
+      >
+        {isAdmin(user) && !isMock ? (
+          <button className="btn ghost" type="button" onClick={() => setHistory(!history)}>
+            {history ? 'К согласованию' : 'Все заявки'}
+          </button>
+        ) : null}
+      </PageHeader>
       {message ? <Banner kind="success">{message}</Banner> : null}
-      <QueryState {...state}>
+      {history ? <RequestHistory /> : <QueryState {...state}>
         {(items) =>
           items.length === 0 ? (
             <div className="empty">Нет заявок, ожидающих вашего решения.</div>
@@ -33,9 +41,8 @@ export function ApprovalsPage() {
                 <DecisionCard
                   key={item.id}
                   request={item}
-                  onDone={async (action) => {
+                  onDone={(action) => {
                     setMessage(action === 'approve' ? 'Заявка одобрена.' : 'Заявка отклонена.')
-                    await refreshUser()
                     state.reload()
                   }}
                 />
@@ -43,8 +50,24 @@ export function ApprovalsPage() {
             </div>
           )
         }
-      </QueryState>
+      </QueryState>}
     </section>
+  )
+}
+
+function RequestHistory() {
+  const [page, setPage] = useState(1)
+  const state = useAsync(() => requestHistory({ page }), [page])
+  return (
+    <QueryState {...state}>
+      {(data) => (
+        <div className="stack">
+          {data.items.length === 0 ? <div className="empty">Заявок пока нет.</div> : null}
+          {data.items.map((item) => <RequestCard key={item.id} request={item} />)}
+          <Pagination page={data.page} pageSize={data.page_size} total={data.total} onPage={setPage} />
+        </div>
+      )}
+    </QueryState>
   )
 }
 
@@ -54,12 +77,13 @@ function DecisionCard({ request, onDone }) {
   const [pending, setPending] = useState(false)
 
   async function decide(action) {
+    if (pending) return
     setPending(true)
     setError('')
     try {
       if (action === 'approve') await approveRequest(request.id, comment)
       else await rejectRequest(request.id, comment)
-      await onDone(action)
+      onDone(action)
     } catch (err) {
       setError(err.message || 'Не удалось сохранить решение')
     } finally {

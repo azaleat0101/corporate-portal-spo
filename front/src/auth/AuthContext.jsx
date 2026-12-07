@@ -7,6 +7,7 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [ready, setReady] = useState(false)
+  const [authError, setAuthError] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -19,8 +20,8 @@ export function AuthProvider({ children }) {
       try {
         const profile = await me()
         if (!cancelled) setUser(profile)
-      } catch {
-        clearToken()
+      } catch (error) {
+        if (!cancelled) setAuthError(error.message)
       } finally {
         if (!cancelled) setReady(true)
       }
@@ -42,6 +43,7 @@ export function AuthProvider({ children }) {
     const data = await loginRequest(email, password)
     setToken(data.access_token)
     setUser(data.user)
+    setAuthError('')
   }, [])
 
   const logout = useCallback(async () => {
@@ -61,8 +63,8 @@ export function AuthProvider({ children }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, ready, login, logout, refreshUser }),
-    [user, ready, login, logout, refreshUser],
+    () => ({ user, ready, authError, login, logout, refreshUser }),
+    [user, ready, authError, login, logout, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

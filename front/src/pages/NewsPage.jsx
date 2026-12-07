@@ -79,6 +79,7 @@ function NewsForm({ onClose, onSaved }) {
 
   async function submit(event) {
     event.preventDefault()
+    if (pending) return
     setError('')
     setPending(true)
     try {

@@ -41,7 +41,7 @@ export const REQUEST_LABEL = {
 export const FIELD_LABEL = {
   full_name: 'ФИО',
   phone: 'Телефон',
-  position: 'Должность',
+  email: 'Email',
 }
 
-export const PROFILE_FIELDS = ['full_name', 'phone', 'position']
+export const PROFILE_FIELDS = ['full_name', 'phone', 'email']
