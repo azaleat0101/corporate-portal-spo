@@ -4,7 +4,7 @@ import { Status } from './ui'
 
 export function RequestCard({ request, children }) {
   return (
-    <article className="request-card">
+    <article className="request-card" data-request-id={request.id}>
       <header>
         <div>
           <h3>{REQUEST_LABEL[request.type] || 'Заявка'}</h3>

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../demoAccounts'
+import { isMock } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useTitle } from '../hooks/useAsync'
 import { Banner, Field } from '../components/ui'
 
 export function LoginPage() {
   useTitle('Вход')
-  const { login } = useAuth()
+  const { login, authError } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -14,6 +15,7 @@ export function LoginPage() {
 
   async function submit(event, nextEmail = email, nextPassword = password) {
     event?.preventDefault()
+    if (pending) return
     setError('')
     if (!nextEmail.trim() || !nextPassword) {
       setError('Введите email и пароль')
@@ -57,7 +59,7 @@ export function LoginPage() {
             <h2>Вход</h2>
             <p className="lede">Используйте рабочий email и пароль.</p>
           </div>
-          {error ? <Banner kind="error">{error}</Banner> : null}
+          {error || authError ? <Banner kind="error">{error || authError}</Banner> : null}
           <Field label="Email">
             <input
               type="email"
@@ -78,7 +80,7 @@ export function LoginPage() {
             {pending ? 'Входим…' : 'Войти'}
           </button>
         </form>
-        <div className="stack tight">
+        {isMock || import.meta.env.VITE_DEMO_MODE === 'true' ? <div className="stack tight">
           <p className="muted">Демо-вход, пароль для всех ролей: {DEMO_PASSWORD}</p>
           <div className="demo-grid">
             {DEMO_ACCOUNTS.map((account) => (
@@ -97,7 +99,7 @@ export function LoginPage() {
               </button>
             ))}
           </div>
-        </div>
+        </div> : null}
       </section>
     </div>
   )

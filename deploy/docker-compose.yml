@@ -2,37 +2,57 @@ services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
-    ports:
-      - "5433:5432"
+      POSTGRES_USER: ${DB_USER:?set DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d corporate"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
-      timeout: 5s
-      retries: 5
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
 
   backend:
-    build: ../back  # ← указываем путь к папке back
-    ports:
-      - "8000:8000"
+    image: ${BACKEND_IMAGE:-portal-backend:local}
+    build: ../back
+    command: ["sh", "-ec", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --root-path /api"]
+    environment:
+      DB_HOST: db
+      DB_USER: ${DB_USER:?set DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      DB_NAME: ${DB_NAME:?set DB_NAME}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      DEMO_MODE: ${DEMO_MODE:-false}
     depends_on:
       db:
         condition: service_healthy
-    environment:
-      - DATABASE_URL=postgresql+psycopg://postgres:123@db:5432/corporate
-    restart: always
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
 
   frontend:
-    build: ../front # ← указываем путь к папке front
+    image: ${FRONTEND_IMAGE:-portal-frontend:local}
+    build:
+      context: ../front
+      args:
+        VITE_DEMO_MODE: ${FRONTEND_DEMO_MODE:-${DEMO_MODE:-false}}
     ports:
-      - "80:80"
+      - "${PORTAL_BIND:-127.0.0.1}:${PORTAL_PORT:-8081}:8080"
     depends_on:
-      - backend
-    restart: always
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
 
 volumes:
   postgres_data:

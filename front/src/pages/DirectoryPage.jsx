@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getUser, listDepartments, listPositions, listUsers } from '../api/endpoints'
-import { Loading, PageHeader, QueryState } from '../components/ui'
+import { Loading, PageHeader, Pagination, QueryState } from '../components/ui'
 import { useAsync, useTitle } from '../hooks/useAsync'
 
 export function DirectoryPage() {
@@ -10,15 +10,16 @@ export function DirectoryPage() {
   const [departmentId, setDepartmentId] = useState('')
   const [position, setPosition] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [page, setPage] = useState(1)
 
   const state = useAsync(
     () =>
       Promise.all([
         listDepartments(),
         listPositions(),
-        listUsers({ search, department_id: departmentId, position, page_size: 50 }),
+        listUsers({ search, department_id: departmentId, position, page, page_size: 50 }),
       ]).then(([departments, positions, users]) => ({ departments, positions, users })),
-    [search, departmentId, position],
+    [search, departmentId, position, page],
   )
 
   const detail = useAsync(() => (selectedId ? getUser(selectedId) : Promise.resolve(null)), [selectedId])
@@ -34,6 +35,7 @@ export function DirectoryPage() {
         onSubmit={(event) => {
           event.preventDefault()
           setSearch(draft.trim())
+          setPage(1)
           setSelectedId(null)
         }}
       >
@@ -51,6 +53,7 @@ export function DirectoryPage() {
             value={departmentId}
             onChange={(event) => {
               setDepartmentId(event.target.value)
+              setPage(1)
               setSelectedId(null)
             }}
           >
@@ -68,6 +71,7 @@ export function DirectoryPage() {
             value={position}
             onChange={(event) => {
               setPosition(event.target.value)
+              setPage(1)
               setSelectedId(null)
             }}
           >
@@ -123,13 +127,14 @@ export function DirectoryPage() {
                   </tbody>
                 </table>
               )}
+              <Pagination page={data.users.page} pageSize={data.users.page_size} total={data.users.total} onPage={setPage} />
             </div>
             <aside className="card detail-card stack tight">
               <h2>Карточка</h2>
               {!selectedId ? <p className="muted">Выберите сотрудника в списке.</p> : null}
               {selectedId && detail.loading && !detail.data ? <Loading /> : null}
-              {detail.error ? <p className="error-text">{detail.error.message}</p> : null}
-              {detail.data ? <EmployeeCard person={detail.data} /> : null}
+              {selectedId && detail.error ? <p className="error-text">{detail.error.message}</p> : null}
+              {detail.data?.id === selectedId ? <EmployeeCard person={detail.data} /> : null}
             </aside>
           </div>
         )}

@@ -25,7 +25,7 @@ export function RequestsPage() {
       <PageHeader
         title="Заявки"
         text={
-          user.manager_name
+          user.manager_name && user.manager_can_approve !== false
             ? `Новая заявка уйдёт руководителю: ${user.manager_name}.`
             : 'Руководитель не назначен. Заявку сможет рассмотреть администратор.'
         }
@@ -85,6 +85,7 @@ function LeaveForm({ onCreated }) {
 
   async function submit(event) {
     event.preventDefault()
+    if (pending) return
     setError('')
     if (!startDate || !endDate) {
       setError('Укажите даты начала и окончания')
@@ -140,6 +141,7 @@ function ProfileForm({ user, onCreated }) {
 
   async function submit(event) {
     event.preventDefault()
+    if (pending) return
     setError('')
     setPending(true)
     try {
@@ -176,7 +178,7 @@ function ProfileForm({ user, onCreated }) {
           <input value={oldValue || '—'} disabled />
         </Field>
         <Field label="Новое значение">
-          <input value={value} onChange={(event) => setValue(event.target.value)} />
+          <input type={field === 'email' ? 'email' : 'text'} value={value} onChange={(event) => setValue(event.target.value)} />
         </Field>
       </div>
       <button className="btn" type="submit" disabled={pending}>

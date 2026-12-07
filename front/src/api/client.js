@@ -2,8 +2,7 @@ import { ApiError } from './errors'
 import { mockRequest, resetMockDb } from './mock'
 import { clearToken, getToken } from './storage'
 
-// Пока переменная не равна "false", портал работает на демо-данных в браузере.
-export const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
+export const isMock = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true'
 
 export function resetDemoData() {
   if (!isMock) return
@@ -40,12 +39,15 @@ async function realRequest(path, { method, body }) {
     throw new ApiError(0, 'Нет связи с сервером. Проверьте подключение и попробуйте ещё раз.')
   }
 
-  const data = await response.json().catch(() => ({}))
+  if (response.status === 204) return null
+  const data = await response.json().catch(() => null)
   if (!response.ok) throw new ApiError(response.status, detailMessage(data, response.status))
+  if (!data) throw new ApiError(response.status, 'Сервер вернул ответ в неожиданном формате.')
   return data
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
+  const token = getToken()
   try {
     return isMock ? await mockRequest(path, { method, body }) : await realRequest(path, { method, body })
   } catch (error) {
@@ -53,7 +55,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       error instanceof ApiError
         ? error
         : new ApiError(0, 'Нет связи с сервером. Проверьте подключение и попробуйте ещё раз.')
-    if (wrapped.status === 401 && !path.startsWith('/auth/login')) {
+    if (wrapped.status === 401 && !path.startsWith('/auth/login') && token === getToken()) {
       clearToken()
       window.dispatchEvent(new Event('portal:unauthorized'))
     }

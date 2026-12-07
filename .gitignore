@@ -18,3 +18,12 @@ desktop.ini
 # Логи
 *.log
 logs/
+.workdeps/
+.npm-cache/
+.work/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+/docs/requirements/
+/docs/reports/

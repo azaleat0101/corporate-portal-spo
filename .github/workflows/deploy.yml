@@ -1,0 +1,46 @@
+name: Развёртывание образов
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.target }}
+    timeout-minutes: 15
+    concurrency:
+      group: portal-deploy-${{ inputs.target }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - name: Upload configuration and deploy over SSH
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$HOST" =~ ^[a-zA-Z0-9.-]+$ && "$HOST" != -* ]]
+          [[ "$USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          [[ "$repo" =~ ^[a-z0-9./_-]+$ ]]
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh_cmd=(ssh -i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" "$USER@$HOST")
+          destination="corporate-portal/releases/$GITHUB_SHA"
+          tar -czf - -C deploy docker-compose.yml docker-compose.release.yml rollout.sh |
+            "${ssh_cmd[@]}" "mkdir -p '$destination' && tar -xzf - -C '$destination'"
+          "${ssh_cmd[@]}" "PORTAL_IMAGE_REPOSITORY='$repo' bash '$destination/rollout.sh' '$GITHUB_SHA'"

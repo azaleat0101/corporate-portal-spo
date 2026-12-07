@@ -29,6 +29,15 @@ export function listDepartments() {
   return api('/departments')
 }
 
+export function saveDepartment(id, body) {
+  const path = id ? `/departments/${id}` : '/departments'
+  return api(path, { method: id ? 'PATCH' : 'POST', body })
+}
+
+export function deleteDepartment(id) {
+  return api(`/departments/${id}`, { method: 'DELETE' })
+}
+
 export function listPositions() {
   return api('/positions')
 }
@@ -43,6 +52,20 @@ export function getUser(id) {
 
 export function createUser(body) {
   return api('/users', { method: 'POST', body })
+}
+
+export function updateUser(id, body) {
+  return api(`/users/${id}`, { method: 'PATCH', body })
+}
+
+export async function listAdminUsers() {
+  const params = { include_inactive: true, page_size: 100 }
+  const first = await listUsers(params)
+  const remaining = await Promise.all(Array.from(
+    { length: Math.max(0, Math.ceil(first.total / first.page_size) - 1) },
+    (_, index) => listUsers({ ...params, page: index + 2 }),
+  ))
+  return [first, ...remaining].flatMap((page) => page.items)
 }
 
 export function listNews(params) {
@@ -79,6 +102,10 @@ export function myRequests() {
 
 export function inbox() {
   return api('/requests/inbox')
+}
+
+export function requestHistory(params) {
+  return api(withQuery('/requests', params))
 }
 
 export function createLeave(body) {

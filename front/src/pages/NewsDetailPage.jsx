@@ -30,6 +30,7 @@ export function NewsDetailPage() {
 
   async function save(event) {
     event.preventDefault()
+    if (pending) return
     setPending(true)
     setError('')
     try {
@@ -44,6 +45,7 @@ export function NewsDetailPage() {
   }
 
   async function removeNews() {
+    if (pending) return
     if (!window.confirm('Удалить новость вместе с комментариями?')) return
     setPending(true)
     setError('')
@@ -58,6 +60,7 @@ export function NewsDetailPage() {
 
   async function sendComment(event) {
     event.preventDefault()
+    if (pending) return
     setPending(true)
     setError('')
     try {
@@ -72,12 +75,16 @@ export function NewsDetailPage() {
   }
 
   async function removeComment(commentId) {
+    if (pending) return
     setError('')
+    setPending(true)
     try {
       await deleteComment(commentId)
       state.reload()
     } catch (err) {
       setError(err.message || 'Не удалось удалить комментарий')
+    } finally {
+      setPending(false)
     }
   }
 
@@ -144,7 +151,7 @@ export function NewsDetailPage() {
                     </header>
                     <p>{item.content}</p>
                     {item.author_id === user.id || isAdmin(user) ? (
-                      <button type="button" className="text-btn dark" onClick={() => removeComment(item.id)}>
+                      <button type="button" className="text-btn dark" disabled={pending} onClick={() => removeComment(item.id)}>
                         Удалить
                       </button>
                     ) : null}
