@@ -66,7 +66,18 @@ python -m pytest --junitxml=test-results.xml
 
 Из `front` под Node.js 24 выполните `npm ci`, `npm run lint`, `npm audit --audit-level=moderate` и `npm run build`. Для браузерной приёмки из корня выполните `python -m pip install playwright==1.65.3`, `python -m playwright install chromium` и `python front/tests/browser_smoke.py` против запущенного локального demo-стека. Этот сценарий добавляет тестовые записи.
 
-GitHub Actions проверяет Python, миграции, API, React и контейнерный стек на push и pull request в `main` и `dev`. После успешных проверок основной ветки настроена публикация проверенных образов в GHCR и опциональный внешний деплой.
+## CI/CD и локальные окружения
+
+В командном репозитории GitHub Actions запускает проверки на push в `main` и `dev` и на pull request в эти ветки. CI проверяет Python, миграции и API на PostgreSQL, запускает линтинг и сборку React, затем выполняет smoke-тесты и браузерную проверку в Docker Compose. После успешного CI на `main` job `publish` публикует `ghcr.io/azaleat0101/corporate-portal-spo/backend:<SHA>` и `ghcr.io/azaleat0101/corporate-portal-spo/frontend:<SHA>`, используя полный SHA коммита как тег. Изменения README проходят тот же CI, поскольку workflow запускается для всех путей. После слияния в `main` образы публикуются по результатам успешных проверок.
+
+Доставкой управляет workflow `Local portal CD` в отдельном приватном репозитории. Он проверяет публикации в `main` каждые 15 минут и запускается вручную. Workflow выбирает SHA с успешной job `publish` и подтверждает наличие обоих образов. Выкладку выполняет self-hosted runner на Windows с Docker Desktop. [bergks/corporate-portal-deployment](https://github.com/bergks/corporate-portal-deployment)
+
+| Окружение | Локальный адрес | Проект Compose | Том PostgreSQL |
+|---|---|---|---|
+| Staging | http://127.0.0.1:8082 | `portal-staging` | `portal-staging_postgres_data` |
+| Production для демонстрации | http://127.0.0.1:8083 | `portal-production` | `portal-production_postgres_data` |
+
+У окружений отдельные сети, конфигурации и базы. При новом SHA runner обновляет staging и проверяет образы, готовность API и БД, прямой маршрут React и ожидаемый ответ 401 без токена. Production получает тот же SHA только после успешной повторной проверки staging. При обновлении runner делает резервную копию БД и использует существующий том. Для приёмки следующего выпуска сравните активный SHA обоих окружений с SHA опубликованного коммита и убедитесь, что ранее созданные записи доступны после обновления.
 
 ## Документация
 
